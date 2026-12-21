@@ -52,7 +52,7 @@
         top: max(env(safe-area-inset-top, 0px), 0px);
         left: 0;
         right: 0;
-        padding-top: clamp(26px, 5.8vh, 64px);
+        padding-top: clamp(20px, 4.4vh, 52px);
         text-align: center;
         pointer-events: none;
         z-index: 3;
@@ -111,7 +111,7 @@
       }
 
       .signature {
-        margin-top: clamp(6px, 1.4vh, 14px);
+        margin-top: clamp(2px, 0.8vh, 10px);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -320,7 +320,7 @@
 
         /* ---------- Layout ---------- */
         var W = 0, H = 0, DPR = 1;
-        var cx = 0, baseY = 0, treeH = 0, maxR = 0, topY = 0;
+        var cx = 0, baseY = 0, treeH = 0, maxR = 0, topY = 0, canopyBaseY = 0;
         function resize() {
           DPR = Math.min(window.devicePixelRatio || 1, 2);
           W = window.innerWidth;
@@ -330,10 +330,16 @@
           ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
           var landscape = W >= H;
           cx = landscape ? W * 0.58 : W * 0.5;
-          treeH = Math.min(H * (landscape ? 0.66 : 0.60), W * (landscape ? 0.62 : 1.35));
+          /* Canopy sits up on the trunk like a real tree: its base is
+             lifted ~10% of the canopy height above the ground ripples so
+             a length of trunk shows below it. The canopy itself is a
+             touch shorter than before so the star, rising with it, still
+             clears the title. baseY stays the ground / ripple centre. */
+          treeH = Math.min(H * (landscape ? 0.628 : 0.552), W * (landscape ? 0.59 : 1.27));
           baseY = H * (landscape ? 0.87 : 0.855);
-          topY = baseY - treeH;
-          maxR = treeH * 0.345;
+          canopyBaseY = baseY - treeH * 0.10;
+          topY = canopyBaseY - treeH;
+          maxR = treeH * 0.36;
           buildStars();
           buildSky();
         }
@@ -439,7 +445,7 @@
           trunkParticles = [];
           trunkStrands = [];
           trunkRoots = [];
-          var n = small ? 340 : 480;
+          var n = small ? 395 : 555;
           for (var i = 0; i < n; i++) {
             var u = Math.pow(rand(), 0.92);
             var ang = rand() * Math.PI * 2;
@@ -591,12 +597,12 @@
           var ang = p.ang + rotation + (1 - growLocal) * 2.4;
           var rad = p.rad * maxR;
           var tx = cx + Math.cos(ang) * rad;
-          var ty = baseY - p.t * treeH + Math.sin(ang) * rad * 0.17;
+          var ty = canopyBaseY - p.t * treeH + Math.sin(ang) * rad * 0.17;
           var depth = (Math.sin(ang) + 1) / 2; // 0 back, 1 front
           var x = tx, y = ty;
           if (growLocal < 1) {
             var sx = cx + p.sx * maxR;
-            var sy = baseY - p.sy * treeH;
+            var sy = canopyBaseY - p.sy * treeH;
             var e = easeOutCubic(growLocal);
             x = sx + (tx - sx) * e;
             y = sy + (ty - sy) * e - Math.sin(e * Math.PI) * 26;
@@ -645,7 +651,7 @@
               var ang = offset + t * 8.5 * Math.PI * 2 + rotation;
               var rad = coneRadius(t);
               var x = cx + Math.cos(ang) * rad;
-              var y = baseY - t * treeH + Math.sin(ang) * rad * 0.17;
+              var y = canopyBaseY - t * treeH + Math.sin(ang) * rad * 0.17;
               if (!started) { ctx.moveTo(x, y); started = true; }
               else ctx.lineTo(x, y);
             }
@@ -658,7 +664,7 @@
             if (tt > growP) break;
             var rr2 = coneRadius(tt);
             ctx.beginPath();
-            ctx.ellipse(cx, baseY - tt * treeH, rr2, rr2 * 0.17, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, canopyBaseY - tt * treeH, rr2, rr2 * 0.17, 0, 0, Math.PI * 2);
             ctx.strokeStyle = "rgba(120,190,255," + (0.028 + 0.02 * Math.sin(time * 0.7 + r)) + ")";
             ctx.stroke();
           }
@@ -706,7 +712,10 @@
           if (appear <= 0) return;
           var reveal = easeOutCubic(appear);
           var groundY = baseY + treeH * 0.018;
-          var trunkH = treeH * 0.17;
+          /* Roots stay in the ripple centre; the trunk now runs the full
+             exposed stretch below the lifted canopy and on up into it,
+             disappearing ~11% of the canopy height inside. */
+          var trunkH = (groundY - canopyBaseY) + treeH * 0.11;
           var visTopY = groundY - reveal * trunkH;
           var pulse = reduced ? 1 : 0.92 + 0.08 * Math.sin(time * 1.4);
 
@@ -727,7 +736,7 @@
 
           // soft luminous core, tapered like the trunk profile
           var wBot = trunkRadius(0) * maxR;
-          var wTop = trunkRadius(reveal) * maxR;
+          var wTop = trunkRadius(reveal) * maxR * 0.55;
           var core = ctx.createLinearGradient(cx - wBot, 0, cx + wBot, 0);
           core.addColorStop(0, "rgba(160,98,48,0)");
           core.addColorStop(0.28, "rgba(216,148,80," + 0.17 * appear + ")");
@@ -785,7 +794,8 @@
               if (ss > 0) {
                 var depth = (Math.sin(sAng) + 1) / 2;
                 var shimmer = reduced ? 1 : 0.78 + 0.22 * Math.sin(time * 0.9 + strand.phase + u * 3.2);
-                var sa = (0.035 + 0.30 * depth * depth) * appear * shimmer;
+                var sa = (0.035 + 0.30 * depth * depth) * appear * shimmer *
+                  clamp((1 - u) / 0.16, 0.12, 1);
                 ctx.beginPath();
                 ctx.moveTo(sx2, sy2);
                 ctx.lineTo(x, y);
@@ -810,7 +820,8 @@
               if ((pass === 1) !== (dep >= 0.5)) continue;
               var edge = clamp((reveal - p.u) / 0.09, 0, 1);
               var tw = reduced ? 0.9 : 0.72 + 0.28 * Math.sin(time * p.twSpeed + p.phase);
-              var a = p.bright * tw * (0.14 + 0.86 * Math.pow(dep, 1.3)) * appear * edge;
+              var a = p.bright * tw * (0.14 + 0.86 * Math.pow(dep, 1.3)) * appear * edge *
+                clamp((1 - p.u) / 0.16, 0.12, 1);
               var size = p.size * (0.62 + 0.55 * dep) * 4.2;
               drawSprite(p.sprite, tx, ty, size, a * 0.55);
               ctx.globalAlpha = clamp(a * 0.85, 0, 1);
