@@ -4,18 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#010204" />
     <link rel="icon" href="data:," />
     <title>赛博粒子圣诞树</title>
     <style>
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       html, body { height: 100%; }
+      /* Solid night colour on every layer: if a webview rejects the
+         gradient syntax below, the page must still be dark, never white. */
+      html { background-color: #010204; }
       body {
         margin: 0;
         overflow: hidden;
-        background:
-          radial-gradient(120% 70% at 50% 108%, #0a1a33 0%, rgba(10,26,51,0) 55%),
-          radial-gradient(90% 60% at 50% -10%, #0b1526 0%, rgba(11,21,38,0) 60%),
-          #010204;
+        background-color: #010204;
+        background-image:
+          radial-gradient(ellipse 120% 70% at 50% 108%, #0a1a33 0%, rgba(10,26,51,0) 55%),
+          radial-gradient(ellipse 90% 60% at 50% -10%, #0b1526 0%, rgba(11,21,38,0) 60%);
         font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
         color: #e8f2ff;
         user-select: none;
@@ -24,6 +28,7 @@
       #scene {
         position: fixed;
         inset: 0;
+        background-color: #010204;
         width: 100%;
         height: 100%;
         display: block;
@@ -307,6 +312,33 @@
           topY = baseY - treeH;
           maxR = treeH * 0.345;
           buildStars();
+          buildSky();
+        }
+
+        /* Opaque night sky painted by the canvas itself every frame, so the
+           background stays dark even if the CSS background is dropped by
+           the viewing webview. */
+        var skyGrad = null, skyGlow = null;
+        function buildSky() {
+          skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+          skyGrad.addColorStop(0, "#060d1c");
+          skyGrad.addColorStop(0.45, "#010204");
+          skyGrad.addColorStop(1, "#071426");
+          var glowR = Math.max(W, H) * 0.75;
+          skyGlow = ctx.createRadialGradient(cx, baseY + H * 0.06, 0, cx, baseY + H * 0.06, glowR);
+          skyGlow.addColorStop(0, "rgba(16,42,84,0.85)");
+          skyGlow.addColorStop(0.5, "rgba(10,26,51,0.35)");
+          skyGlow.addColorStop(1, "rgba(10,26,51,0)");
+        }
+        function paintSky() {
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = skyGrad || "#010204";
+          ctx.fillRect(0, 0, W, H);
+          if (skyGlow) {
+            ctx.fillStyle = skyGlow;
+            ctx.fillRect(0, 0, W, H);
+          }
         }
 
         /* ---------- Background stars ---------- */
@@ -741,7 +773,7 @@
 
           var growP = reduced ? 1 : clamp((time - 0.55) / 4.1, 0, 1);
 
-          ctx.clearRect(0, 0, W, H);
+          paintSky();
           ctx.globalCompositeOperation = "lighter";
 
           // background stars
